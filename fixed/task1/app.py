@@ -8,7 +8,13 @@ def init():
     c.execute("INSERT OR IGNORE INTO users(username,password) VALUES('alice','alicepass')")
     c.commit(); c.close()
 
-def login(username,password):
-    c=sqlite3.connect(DB)
-    q="SELECT id FROM users WHERE username='%s' AND password='%s'"%(username,password)
-    row=c.execute(q).fetchone(); c.close(); return row is not None
+def login(username, password):
+    connection = sqlite3.connect(DB)
+    try:
+        row = connection.execute(
+            "SELECT id FROM users WHERE username = ? AND password = ?",
+            (username, password),
+        ).fetchone()
+        return row is not None
+    finally:
+        connection.close()
