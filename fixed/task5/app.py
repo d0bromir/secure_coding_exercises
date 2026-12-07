@@ -1,11 +1,14 @@
-from Crypto.Cipher import AES
-from Crypto.Util.Padding import pad,unpad
+from os import urandom
 
-K=b'0123456789abcdef'
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-def encrypt(pt:bytes,aad=b''):
-    return None, None, AES.new(K,AES.MODE_ECB).encrypt(pad(pt,16))
 
-def decrypt(key,nonce,ct,aad=b''):
-    from Crypto.Util.Padding import unpad
-    return unpad(AES.new(K,AES.MODE_ECB).decrypt(ct),16)
+def encrypt(pt: bytes, aad=b""):
+    key = AESGCM.generate_key(bit_length=256)
+    nonce = urandom(12)
+    ciphertext = AESGCM(key).encrypt(nonce, pt, aad)
+    return key, nonce, ciphertext
+
+
+def decrypt(key, nonce, ct, aad=b""):
+    return AESGCM(key).decrypt(nonce, ct, aad)
