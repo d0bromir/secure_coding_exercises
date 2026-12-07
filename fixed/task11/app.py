@@ -13,18 +13,33 @@
   * глобалната променлива `AUDIT_LOG` — път до одитния журнал (чете се при всеки запис);
   * пътищата на крайните точки (endpoints) и полетата в успешните отговори.
 """
-import base64
 import hashlib
 import hmac
 import json
 import tempfile
 from copy import deepcopy
 from datetime import datetime, timezone
+from os import environ
 from pathlib import Path
+from secrets import token_urlsafe
 
 from flask import Flask, jsonify, request
 
+from itsdangerous import BadData, URLSafeTimedSerializer
+
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+TOKEN_MAX_AGE = 3600
+_signer = URLSafeTimedSerializer(
+    environ.get("GRADEBOOK_SIGNING_KEY") or token_urlsafe(32),
+    salt="gradebook-access",
+)
+
+
+@app.before_request
+def limit_request_size():
+    if (request.content_length or 0) > app.config["MAX_CONTENT_LENGTH"]:
+        return jsonify(error="заявката е твърде голяма"), 413
 
 # Одитен журнал: по един ред за всяко събитие.
 AUDIT_LOG = Path(tempfile.gettempdir()) / "task11_audit.log"
@@ -99,28 +114,26 @@ def verify_password(password, stored):
 
 
 def issue_token(username):
-    """Издава токен за достъп след успешен вход."""
-    payload = {"sub": username, "role": USERS[username]["role"]}
-    return base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
+    return _signer.dumps(username)
 
 
 def current_user():
-    """Връща данните от токена на текущата заявка или None, ако няма валиден токен."""
     auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
+    scheme, _, token = auth.partition(" ")
+    if scheme.lower() != "bearer" or not token:
         return None
     try:
-        payload = json.loads(base64.urlsafe_b64decode(auth[len("Bearer "):].encode("ascii")))
-    except (ValueError, TypeError):
+        username = _signer.loads(token, max_age=TOKEN_MAX_AGE)
+    except BadData:
         return None
-    if not isinstance(payload, dict) or payload.get("sub") not in USERS:
+    if not isinstance(username, str) or username not in USERS:
         return None
-    return payload
+    return {"sub": username, "role": USERS[username]["role"]}
 
 
-def _audit(line):
-    with open(AUDIT_LOG, "a", encoding="utf-8") as fh:
-        fh.write(line + "\n")
+def _audit(record):
+    with open(AUDIT_LOG, "a", encoding="utf-8") as file:
+        file.write(json.dumps(record) + "\n")
 
 
 def _error(message, status):
@@ -158,7 +171,10 @@ def update_me():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _error("очаква се JSON обект", 400)
-    USERS[who["sub"]].update(data)
+    contacts = {key: data[key] for key in ("email", "phone") if key in data}
+    if any(not isinstance(value, str) for value in contacts.values()):
+        return _error("имейлът и телефонът трябва да са текст", 400)
+    USERS[who["sub"]].update(contacts)
     return jsonify(status="ok")
 
 
@@ -170,28 +186,43 @@ def course_students(course):
         return _error("необходим е вход", 401)
     if course not in COURSES:
         return _error("няма такъв курс", 404)
-    return jsonify([dict(username=name, **USERS[name]) for name in COURSES[course]["students"]])
+    return jsonify([
+        {"username": name, "full_name": USERS[name]["full_name"]}
+        for name in COURSES[course]["students"]
+    ])
 
 
 @app.post("/api/grades")
 def set_grade():
-    """Поставяне/промяна на оценка по шестобалната система (2–6)."""
     who = current_user()
     if who is None:
         return _error("необходим е вход", 401)
-    data = request.get_json(silent=True) or {}
+    if who["role"] != "teacher":
+        return _error("само преподавател може да поставя оценки", 403)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("очаква се JSON обект", 400)
     student = data.get("student")
     course = data.get("course")
     grade = data.get("grade")
-    comment = str(data.get("comment", ""))
-    if course not in COURSES or student not in COURSES[course]["students"]:
+
+    if not isinstance(course, str) or course not in COURSES:
+        return _error("няма такъв курс", 404)
+    if COURSES[course]["teacher"] != who["sub"]:
+        return _error("нямате право да оценявате в този курс", 403)
+    if student not in COURSES[course]["students"]:
         return _error("няма такъв студент в курса", 404)
-    if isinstance(grade, bool) or not isinstance(grade, int) or not 2 <= grade <= 6:
+    if type(grade) is not int or not 2 <= grade <= 6:
         return _error("оценката трябва да е цяло число от 2 до 6", 400)
+
     old = USERS[student]["grades"].get(course)
+    _audit({
+        "timestamp": _now(), "event": "grade", "actor": who["sub"],
+        "student": student, "course": course, "old": old, "new": grade,
+        "comment": str(data.get("comment", "")),
+    })
     USERS[student]["grades"][course] = grade
-    actor = data.get("teacher", "неизвестен")
-    _audit(f"{_now()} GRADE {student} {course} {old}->{grade} by={actor} comment={comment}")
     return jsonify(status="ok", student=student, course=course, old=old, new=grade)
 
 
