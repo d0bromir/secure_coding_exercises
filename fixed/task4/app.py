@@ -2,13 +2,14 @@ import json
 import tempfile
 from pathlib import Path
 
-DATAFILE = Path(tempfile.gettempdir()) / "vuln_pickle.dat"
+DATAFILE = Path(tempfile.gettempdir()) / "fixed_pickle.json"
 
 def save(obj):
     DATAFILE.parent.mkdir(parents=True, exist_ok=True)
-    data = json.dumps(obj, ensure_ascii=False)
-    DATAFILE.write_text(data, encoding="utf-8")
+
+    with open(DATAFILE, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh)
 
 def load_and_use():
-    with DATAFILE.open("r", encoding="utf-8") as file:
-        return json.load(file)
+    with open(DATAFILE, "r", encoding="utf-8") as fh:
+        obj = json.load(fh)
