@@ -1,22 +1,21 @@
+import re
 import subprocess
 import glob
-import re
+
 
 def compress(pattern, out="out.tar.gz"):
-    
-    if not isinstance(pattern, str):
+    if not re.fullmatch(r"[\w./*?\[\] -]+", pattern):
         return 1
 
-    if not re.fullmatch(r"[A-Za-z0-9_./*?\[\]-]+", pattern):
-        return 1
-
-    files = glob.glob(pattern)
-
+    files = sorted(glob.glob(pattern))
     if not files:
         return 1
-    result = subprocess.run(
-        ["tar", "-czf", str(out), "--", *files],
-        shell=False,
-        check=False
-    )
+
+    with open(out, "wb") as archive:
+        result = subprocess.run(
+            ["tar", "-czf", "-", "--", *files],
+            stdout=archive,
+            shell=False,
+        )
+
     return result.returncode
