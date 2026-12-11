@@ -1,4 +1,4 @@
-from flask import Flask, request, render_template, render_template_string
+from flask import Flask, request, render_template
 from pathlib import Path
 
 _TEMPLATES = Path(__file__).parent / "templates"
@@ -11,5 +11,5 @@ app = Flask(__name__, template_folder=str(_TEMPLATES))
 
 @app.route('/search')
 def search():
-    q=request.args.get('q','')
-    return render_template_string('<html><body>Results for: %s</body></html>'%q)
+    q = request.args.get('q', '')
+    return render_template('search.html', q=q)
