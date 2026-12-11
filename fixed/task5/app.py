@@ -1,11 +1,30 @@
+import os
 from Crypto.Cipher import AES
-from Crypto.Util.Padding import pad,unpad
 
-K=b'0123456789abcdef'
+K = b'0123456789abcdef'
 
-def encrypt(pt:bytes,aad=b''):
-    return None, None, AES.new(K,AES.MODE_ECB).encrypt(pad(pt,16))
 
-def decrypt(key,nonce,ct,aad=b''):
-    from Crypto.Util.Padding import unpad
-    return unpad(AES.new(K,AES.MODE_ECB).decrypt(ct),16)
+def encrypt(pt: bytes, aad=b''):
+    nonce = os.urandom(12)
+    cipher = AES.new(K, AES.MODE_GCM, nonce=nonce)
+
+    if aad:
+        cipher.update(aad)
+
+    ciphertext, tag = cipher.encrypt_and_digest(pt)
+
+    # Append the authentication tag to the ciphertext.
+    return K, nonce, ciphertext + tag
+
+
+def decrypt(key, nonce, ct, aad=b''):
+    # Last 16 bytes contain the authentication tag.
+    ciphertext = ct[:-16]
+    tag = ct[-16:]
+
+    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
+
+    if aad:
+        cipher.update(aad)
+
+    return cipher.decrypt_and_verify(ciphertext, tag)
