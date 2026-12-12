@@ -1,16 +1,8 @@
-import glob
 import subprocess
+import glob
 
-def compress(pattern, out='out.tar.gz'):
+def compress(pattern,out='out.tar.gz'):
     files = glob.glob(pattern)
-
     if not files:
         files = [pattern]
-
-    result = subprocess.run(
-        ['tar', '-czf', out, '--', *files],
-        shell=False,
-        check=False
-    )
-
-    return result.returncode
+    return subprocess.run(['tar', '-czf', out, '--', *files]).returncode
