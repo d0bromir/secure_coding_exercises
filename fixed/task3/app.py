@@ -1,5 +1,7 @@
 import os
+import subprocess
+import glob
 
 def compress(pattern,out='out.tar.gz'):
-    cmd="tar -czf %s %s"%(out,pattern)
-    return os.system(cmd)
+    cmd=["tar", "-czf", out, "--"] + glob.glob(pattern)
+    return subprocess.call(cmd, shell=False)

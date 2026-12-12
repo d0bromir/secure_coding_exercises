@@ -6,6 +6,6 @@ int main(int argc,char**argv)
         printf("need arg\n");
         return 1;
     }
-    printf(argv[1]);
+    printf("%s", argv[1]);
     return 0;
 }

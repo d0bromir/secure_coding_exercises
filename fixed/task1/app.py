@@ -10,5 +10,7 @@ def init():
 
 def login(username,password):
     c=sqlite3.connect(DB)
-    q="SELECT id FROM users WHERE username='%s' AND password='%s'"%(username,password)
-    row=c.execute(q).fetchone(); c.close(); return row is not None
+    q="SELECT id FROM users WHERE username=? AND password=?"
+    row=c.execute(q, (username,password)).fetchone()
+    c.close()
+    return row is not None
