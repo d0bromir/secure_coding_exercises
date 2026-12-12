@@ -36,4 +36,4 @@ def process_login(username, password):
         "login attempt: username=%s password=***",
         username
     )
-      return username == "alice" and password == "alicepass"
+    return username == "alice" and password == "alicepass"
