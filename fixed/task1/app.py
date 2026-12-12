@@ -10,6 +10,5 @@ def init():
 
 def login(username,password):
     c=sqlite3.connect(DB)
-    # параметризирана заявка: входът никога не се интерпретира като SQL
     q="SELECT id FROM users WHERE username=? AND password=?"
     row=c.execute(q,(username,password)).fetchone(); c.close(); return row is not None

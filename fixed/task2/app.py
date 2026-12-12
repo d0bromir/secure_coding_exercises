@@ -12,5 +12,4 @@ app = Flask(__name__, template_folder=str(_TEMPLATES))
 @app.route('/search')
 def search():
     q=request.args.get('q','')
-    # шаблон с автоматичен escaping на {{ q }}
     return render_template('search.html', q=q)
