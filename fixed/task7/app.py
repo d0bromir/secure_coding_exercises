@@ -8,4 +8,6 @@ def get_data(uid):
     auth=request.headers.get('X-User-ID')
     if not auth:
         return jsonify({'error':'not authenticated'}),401
+    if auth != uid:
+        return jsonify({'error':'forbidden'}),403
     return jsonify({'data':USERS.get(uid,{}).get('data')})

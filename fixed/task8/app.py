@@ -10,5 +10,5 @@ if not logger.handlers:
     logger.setLevel(logging.INFO)
 
 def process_login(username,password):
-    logger.info('login attempt: username=%s password=%s', username, password)
+    logger.info('login attempt: username=%s password=%s', username, '***')
     return username=='alice' and password=='alicepass'
